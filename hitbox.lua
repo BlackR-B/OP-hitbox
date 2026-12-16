@@ -175,6 +175,10 @@ local function addPlayer(player)
     line.Transparency = 1
     line.Visible = false
 
+    pcall(function()
+        line.ZIndex = 2
+    end)
+
     lookLines[player] = line
 end
 
@@ -197,17 +201,17 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Player Direction Render
+-- Player Direction Render (Overlay)
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
     if not cam then return end
 
     for player, line in pairs(lookLines) do
-        local isOpponent = player.Team ~= LocalPlayer.Team
         local character = player.Character
-
         local root = character and character:FindFirstChild("HumanoidRootPart")
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+        local isOpponent = player.Team ~= LocalPlayer.Team
 
         if isOpponent and root and humanoid and humanoid.Health > 0 then
             local startPos = root.Position
