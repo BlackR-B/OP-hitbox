@@ -201,7 +201,7 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Player Direction Render (Overlay)
+-- Player Direction Render
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
     if not cam then return end
@@ -215,15 +215,26 @@ local lookRender = RS.RenderStepped:Connect(function()
 
         if isOpponent and root and humanoid and humanoid.Health > 0 then
             local startPos = root.Position
-            local endPos = startPos + root.CFrame.LookVector * lookLength
 
-            local p1 = cam:WorldToViewportPoint(startPos)
-            local p2 = cam:WorldToViewportPoint(endPos)
+            -- Keep direction horizontal (remove vertical Y component)
+            local look = root.CFrame.LookVector
+            local direction = Vector3.new(look.X, 0, look.Z)
 
-            if p1.Z > 0 then
-                line.From = vec2(p1.X, p1.Y)
-                line.To = vec2(p2.X, p2.Y)
-                line.Visible = true
+            if direction.Magnitude > 0.001 then
+                direction = direction.Unit
+
+                local endPos = startPos + direction * lookLength
+
+                local p1 = cam:WorldToViewportPoint(startPos)
+                local p2 = cam:WorldToViewportPoint(endPos)
+
+                if p1.Z > 0 then
+                    line.From = vec2(p1.X, p1.Y)
+                    line.To = vec2(p2.X, p2.Y)
+                    line.Visible = true
+                else
+                    line.Visible = false
+                end
             else
                 line.Visible = false
             end
