@@ -14,14 +14,16 @@ if genv.VLHitbox then
         old.playerRemoving
     }) do
         if connection then
-            connection:Disconnect()
+            pcall(function()
+                connection:Disconnect()
+            end)
         end
     end
 
-    for _, v in pairs(old.balls or {}) do
+    for _, data in pairs(old.balls or {}) do
         pcall(function()
-            if v.box then v.box:Destroy() end
-            if v.ring then v.ring:Remove() end
+            if data.box then data.box:Destroy() end
+            if data.ring then data.ring:Remove() end
         end)
     end
 
@@ -54,7 +56,7 @@ local LocalPlayer = Players.LocalPlayer
 local cam = workspace.CurrentCamera
 local vec2 = Vector2.new
 
--- Hitbox settings
+-- Ball Hitbox Settings
 local rad = 6
 local col = Color3.fromRGB(0, 255, 255)
 local trans = 0.25
@@ -101,51 +103,51 @@ local function addBall(ball)
 end
 
 local function killBall(ball)
-    local d = balls[ball]
-
-    if not d then return end
+    local data = balls[ball]
+    if not data then return end
 
     pcall(function()
-        d.box:Destroy()
-        d.ring:Remove()
+        data.box:Destroy()
+        data.ring:Remove()
     end)
 
     balls[ball] = nil
 end
 
--- Ball connections
+-- Ball Connections
 local added = CS:GetInstanceAddedSignal("Ball"):Connect(addBall)
 local removed = CS:GetInstanceRemovedSignal("Ball"):Connect(killBall)
 
 local render = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
+    if not cam then return end
 
-    for ball, d in pairs(balls) do
+    for ball, data in pairs(balls) do
         local root = ball.PrimaryPart or ball:FindFirstChildWhichIsA("BasePart", true)
 
         if not root or not ball.Parent then
             killBall(ball)
         else
-            d.box.CFrame = root.CFrame
+            data.box.CFrame = root.CFrame
 
-            local pos, on = cam:WorldToViewportPoint(root.Position)
+            local pos, onScreen = cam:WorldToViewportPoint(root.Position)
 
-            if on and pos.Z > 0 then
+            if onScreen and pos.Z > 0 then
                 local edge = cam:WorldToViewportPoint(
                     root.Position + cam.CFrame.RightVector * rad
                 )
 
-                local r = math.abs(edge.X - pos.X)
+                local radius = math.abs(edge.X - pos.X)
 
-                if r ~= r or r <= 0 then
-                    d.ring.Visible = false
+                if radius > 0 and radius == radius then
+                    data.ring.Position = vec2(pos.X, pos.Y)
+                    data.ring.Radius = radius
+                    data.ring.Visible = true
                 else
-                    d.ring.Position = vec2(pos.X, pos.Y)
-                    d.ring.Radius = r
-                    d.ring.Visible = true
+                    data.ring.Visible = false
                 end
             else
-                d.ring.Visible = false
+                data.ring.Visible = false
             end
         end
     end
@@ -155,7 +157,7 @@ for _, ball in ipairs(CS:GetTagged("Ball")) do
     addBall(ball)
 end
 
--- Player Look Direction settings
+-- Player Direction Settings
 local lookLines = {}
 
 local lookColor = Color3.fromRGB(255, 255, 0)
@@ -180,7 +182,10 @@ local function removePlayer(player)
     local line = lookLines[player]
 
     if line then
-        line:Remove()
+        pcall(function()
+            line:Remove()
+        end)
+
         lookLines[player] = nil
     end
 end
@@ -192,24 +197,26 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Render Look Direction (Opponents Only)
+-- Player Direction Render
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
+    if not cam then return end
 
     for player, line in pairs(lookLines) do
         local isOpponent = player.Team ~= LocalPlayer.Team
-
         local character = player.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
 
-        if isOpponent and root then
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+        if isOpponent and root and humanoid and humanoid.Health > 0 then
             local startPos = root.Position
             local endPos = startPos + root.CFrame.LookVector * lookLength
 
             local p1 = cam:WorldToViewportPoint(startPos)
             local p2 = cam:WorldToViewportPoint(endPos)
 
-            if p1.Z > 0 and p2.Z > 0 then
+            if p1.Z > 0 then
                 line.From = vec2(p1.X, p1.Y)
                 line.To = vec2(p2.X, p2.Y)
                 line.Visible = true
@@ -231,7 +238,7 @@ local legendItems = {
         color = Color3.fromRGB(0, 255, 255)
     },
     {
-        text = "YELLOW - Opponent Look Direction (100 studs)",
+        text = "YELLOW - Opponent Direction (100 studs)",
         color = Color3.fromRGB(255, 255, 0)
     }
 }
@@ -249,7 +256,7 @@ for i, item in ipairs(legendItems) do
     legend[i] = label
 end
 
--- Save state
+-- Save State
 genv.VLHitbox = {
     render = render,
     added = added,
