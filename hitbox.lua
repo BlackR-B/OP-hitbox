@@ -107,8 +107,8 @@ local function killBall(ball)
     if not data then return end
 
     pcall(function()
-        data.box:Destroy()
-        data.ring:Remove()
+        if data.box then data.box:Destroy() end
+        if data.ring then data.ring:Remove() end
     end)
 
     balls[ball] = nil
@@ -201,42 +201,127 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Player Direction Render (Ground Plane)
+-- Viewport Line Clipping
+local function clipLineToViewport(x1, y1, x2, y2, width, height)
+    local dx = x2 - x1
+    local dy = y2 - y1
+
+    local tMin = 0
+    local tMax = 1
+
+    local function clip(p, q)
+        if math.abs(p) < 0.000001 then
+            return q >= 0
+        end
+
+        local r = q / p
+
+        if p < 0 then
+            if r > tMax then return false end
+            if r > tMin then tMin = r end
+        else
+            if r < tMin then return false end
+            if r < tMax then tMax = r end
+        end
+
+        return true
+    end
+
+    if not clip(-dx, x1) then return nil end
+    if not clip(dx, width - x1) then return nil end
+    if not clip(-dy, y1) then return nil end
+    if not clip(dy, height - y1) then return nil end
+
+    return
+        Vector2.new(x1 + tMin * dx, y1 + tMin * dy),
+        Vector2.new(x1 + tMax * dx, y1 + tMax * dy)
+end
+
+-- Near Plane Clipping
+local function clipToNearPlane(startPos, endPos, camera)
+    local cameraCF = camera.CFrame
+    local near = 0.05
+
+    local p1 = cameraCF:PointToObjectSpace(startPos)
+    local p2 = cameraCF:PointToObjectSpace(endPos)
+
+    local z1 = -p1.Z
+    local z2 = -p2.Z
+
+    if z1 < near and z2 < near then
+        return nil
+    end
+
+    if z1 < near then
+        local t = (near - z1) / (z2 - z1)
+        p1 = p1:Lerp(p2, t)
+    elseif z2 < near then
+        local t = (near - z1) / (z2 - z1)
+        p2 = p1:Lerp(p2, t)
+    end
+
+    return cameraCF:PointToWorldSpace(p1),
+        cameraCF:PointToWorldSpace(p2)
+end
+
+-- Player Direction Render
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
     if not cam then return end
+
+    local viewport = cam.ViewportSize
 
     for player, line in pairs(lookLines) do
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
-        local isOpponent = player.Team ~= LocalPlayer.Team
+        if player.Team ~= LocalPlayer.Team
+            and root
+            and humanoid
+            and humanoid.Health > 0 then
 
-        if isOpponent and root and humanoid and humanoid.Health > 0 then
-            local startPos = root.Position
+            -- Character world facing direction
+            local facing = root.CFrame.LookVector
 
-            -- Remove vertical direction
-            local look = root.CFrame.LookVector
-            local direction = Vector3.new(look.X, 0, look.Z)
+            -- Ground plane direction
+            local direction = Vector3.new(
+                facing.X,
+                0,
+                facing.Z
+            )
 
             if direction.Magnitude > 0.001 then
                 direction = direction.Unit
 
-                -- End point at exactly the same height
-                local endPos = startPos + Vector3.new(
-                    direction.X * lookLength,
-                    0,
-                    direction.Z * lookLength
-                )
+                local startPos = root.Position
+                local endPos = startPos + direction * lookLength
 
-                local p1 = cam:WorldToViewportPoint(startPos)
-                local p2 = cam:WorldToViewportPoint(endPos)
+                -- Clip line against camera near plane
+                local clippedStart, clippedEnd =
+                    clipToNearPlane(startPos, endPos, cam)
 
-                if p1.Z > 0 then
-                    line.From = vec2(p1.X, p1.Y)
-                    line.To = vec2(p2.X, p2.Y)
-                    line.Visible = true
+                if clippedStart and clippedEnd then
+                    local p1 = cam:WorldToViewportPoint(clippedStart)
+                    local p2 = cam:WorldToViewportPoint(clippedEnd)
+
+                    -- Clip projected line to screen
+                    local from, to = clipLineToViewport(
+                        p1.X,
+                        p1.Y,
+                        p2.X,
+                        p2.Y,
+                        viewport.X,
+                        viewport.Y
+                    )
+
+                    if from and to then
+                        line.From = from
+                        line.To = to
+                        line.Visible = true
+                    else
+                        line.Visible = false
+                    end
                 else
                     line.Visible = false
                 end
