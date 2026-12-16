@@ -201,7 +201,7 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Player Direction Render (Ground Parallel)
+-- Player Direction Render (Ground Plane)
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
     if not cam then return end
@@ -214,22 +214,16 @@ local lookRender = RS.RenderStepped:Connect(function()
         local isOpponent = player.Team ~= LocalPlayer.Team
 
         if isOpponent and root and humanoid and humanoid.Health > 0 then
-            local rootPosition = root.Position
-            local look = root.CFrame.LookVector
+            local startPos = root.Position
 
-            -- Remove vertical component completely
+            -- Remove vertical direction
+            local look = root.CFrame.LookVector
             local direction = Vector3.new(look.X, 0, look.Z)
 
             if direction.Magnitude > 0.001 then
                 direction = direction.Unit
 
-                -- Same Y coordinate for both endpoints
-                local startPos = Vector3.new(
-                    rootPosition.X,
-                    rootPosition.Y,
-                    rootPosition.Z
-                )
-
+                -- End point at exactly the same height
                 local endPos = startPos + Vector3.new(
                     direction.X * lookLength,
                     0,
