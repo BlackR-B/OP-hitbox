@@ -201,8 +201,7 @@ end
 local playerAdded = Players.PlayerAdded:Connect(addPlayer)
 local playerRemoving = Players.PlayerRemoving:Connect(removePlayer)
 
--- Player Direction Render
--- Direction is based on the character, never the camera
+-- Player Direction Render (Ground Plane)
 local lookRender = RS.RenderStepped:Connect(function()
     cam = workspace.CurrentCamera
     if not cam then return end
@@ -212,35 +211,29 @@ local lookRender = RS.RenderStepped:Connect(function()
         local root = character and character:FindFirstChild("HumanoidRootPart")
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
-        if player.Team ~= LocalPlayer.Team
-            and root
-            and humanoid
-            and humanoid.Health > 0 then
+        local isOpponent = player.Team ~= LocalPlayer.Team
 
-            -- Character's actual world facing direction
-            local facing = root.CFrame.LookVector
+        if isOpponent and root and humanoid and humanoid.Health > 0 then
+            local startPos = root.Position
 
-            -- Remove vertical component
-            local direction = Vector3.new(
-                facing.X,
-                0,
-                facing.Z
-            )
+            -- Remove vertical direction
+            local look = root.CFrame.LookVector
+            local direction = Vector3.new(look.X, 0, look.Z)
 
             if direction.Magnitude > 0.001 then
                 direction = direction.Unit
 
-                -- Both points have exactly the same Y
-                local startPos = root.Position
-                local endPos = startPos + direction * lookLength
+                -- End point at exactly the same height
+                local endPos = startPos + Vector3.new(
+                    direction.X * lookLength,
+                    0,
+                    direction.Z * lookLength
+                )
 
-                local p1, visible1 =
-                    cam:WorldToViewportPoint(startPos)
+                local p1 = cam:WorldToViewportPoint(startPos)
+                local p2 = cam:WorldToViewportPoint(endPos)
 
-                local p2, visible2 =
-                    cam:WorldToViewportPoint(endPos)
-
-                if visible1 and visible2 then
+                if p1.Z > 0 then
                     line.From = vec2(p1.X, p1.Y)
                     line.To = vec2(p2.X, p2.Y)
                     line.Visible = true
