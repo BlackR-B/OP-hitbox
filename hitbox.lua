@@ -57,7 +57,7 @@ local cam = workspace.CurrentCamera
 local vec2 = Vector2.new
 
 -- Ball Hitbox Settings
-local rad = 6
+local rad = 2 -- Changed from 6 to 2 (4 studs total)
 local col = Color3.fromRGB(0, 255, 255)
 local trans = 0.25
 local thick = 2.5
@@ -297,7 +297,7 @@ local lookRender = RS.RenderStepped:Connect(function()
                 local startPos = root.Position
                 local endPos = startPos + direction * lookLength
 
-                -- Clip line against camera near plane
+                -- Clip against camera near plane
                 local clippedStart, clippedEnd =
                     clipToNearPlane(startPos, endPos, cam)
 
@@ -305,7 +305,6 @@ local lookRender = RS.RenderStepped:Connect(function()
                     local p1 = cam:WorldToViewportPoint(clippedStart)
                     local p2 = cam:WorldToViewportPoint(clippedEnd)
 
-                    -- Clip projected line to screen
                     local from, to = clipLineToViewport(
                         p1.X,
                         p1.Y,
