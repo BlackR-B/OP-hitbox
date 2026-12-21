@@ -57,7 +57,7 @@ local cam = workspace.CurrentCamera
 local vec2 = Vector2.new
 
 -- Ball Hitbox Settings
-local rad = 2 -- Changed from 6 to 2 (4 studs total)
+local rad = 4
 local col = Color3.fromRGB(0, 255, 255)
 local trans = 0.25
 local thick = 2.5
