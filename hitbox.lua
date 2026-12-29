@@ -1,4 +1,3 @@
-
 local genv = getgenv()
 
 -- Cleanup old version
@@ -22,9 +21,6 @@ if genv.VLHitbox then
 
     for _, data in pairs(old.balls or {}) do
         pcall(function()
-            if data.touchConnection then
-                data.touchConnection:Disconnect()
-            end
             if data.box then data.box:Destroy() end
             if data.ring then data.ring:Remove() end
         end)
@@ -39,12 +35,6 @@ if genv.VLHitbox then
     for _, label in pairs(old.legend or {}) do
         pcall(function()
             label:Remove()
-        end)
-    end
-
-    if old.lastTouchHighlight then
-        pcall(function()
-            old.lastTouchHighlight:Destroy()
         end)
     end
 end
@@ -64,65 +54,6 @@ local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local cam = workspace.CurrentCamera
 local vec2 = Vector2.new
-
--- Last Touch Highlight Settings
-local lastTouchPlayer = nil
-local lastTouchHighlight = nil
-
-local function setLastTouchPlayer(player)
-    if not player or not player.Character then
-        return
-    end
-
-    if lastTouchPlayer == player
-        and lastTouchHighlight
-        and lastTouchHighlight.Parent then
-        return
-    end
-
-    if lastTouchHighlight then
-        pcall(function()
-            lastTouchHighlight:Destroy()
-        end)
-        lastTouchHighlight = nil
-    end
-
-    lastTouchPlayer = player
-
-    local character = player.Character
-    if not character then return end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "LastTouchHighlight"
-    highlight.Adornee = character
-    highlight.FillColor = Color3.fromRGB(0, 255, 0)
-    highlight.OutlineColor = Color3.fromRGB(0, 255, 0)
-    highlight.FillTransparency = 0.5
-    highlight.OutlineTransparency = 0
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.Parent = character
-
-    lastTouchHighlight = highlight
-end
-
-local function detectTouchPlayer(hit)
-    if not hit then return end
-
-    local current = hit
-
-    while current and current ~= workspace do
-        if current:IsA("Model") then
-            local player = Players:GetPlayerFromCharacter(current)
-
-            if player then
-                setLastTouchPlayer(player)
-                return
-            end
-        end
-
-        current = current.Parent
-    end
-end
 
 -- Ball Hitbox Settings
 local rad = 4
@@ -164,15 +95,9 @@ local function addBall(ball)
     ring.Transparency = trans
     ring.Visible = false
 
-    -- Detect latest player touching the ball
-    local touchConnection = root.Touched:Connect(function(hit)
-        detectTouchPlayer(hit)
-    end)
-
     balls[ball] = {
         box = box,
-        ring = ring,
-        touchConnection = touchConnection
+        ring = ring
     }
 end
 
@@ -181,9 +106,6 @@ local function killBall(ball)
     if not data then return end
 
     pcall(function()
-        if data.touchConnection then
-            data.touchConnection:Disconnect()
-        end
         if data.box then data.box:Destroy() end
         if data.ring then data.ring:Remove() end
     end)
@@ -268,18 +190,6 @@ local function removePlayer(player)
         end)
 
         lookLines[player] = nil
-    end
-
-    -- Clear highlight if highlighted player leaves
-    if lastTouchPlayer == player then
-        if lastTouchHighlight then
-            pcall(function()
-                lastTouchHighlight:Destroy()
-            end)
-        end
-
-        lastTouchHighlight = nil
-        lastTouchPlayer = nil
     end
 end
 
@@ -433,10 +343,6 @@ local legendItems = {
     {
         text = "YELLOW - Opponent Direction (100 studs)",
         color = Color3.fromRGB(255, 255, 0)
-    },
-    {
-        text = "GREEN - Last Player Touch",
-        color = Color3.fromRGB(0, 255, 0)
     }
 }
 
@@ -465,8 +371,5 @@ genv.VLHitbox = {
     playerRemoving = playerRemoving,
     lookLines = lookLines,
 
-    legend = legend,
-
-    lastTouchPlayer = lastTouchPlayer,
-    lastTouchHighlight = lastTouchHighlight
+    legend = legend
 }
